@@ -350,6 +350,27 @@ class TestAlgoliaProxyCourse(TestAlgoliaProxyWithEdxPartner):
 
         assert course.availability_level == []
 
+    def test_earliest_course_run_start_none_when_no_runs(self):
+        course = AlgoliaProxyCourseFactory(partner=self.__class__.edxPartner)
+        assert course.earliest_course_run_start is None
+
+    def test_earliest_course_run_start_none_when_all_runs_lack_start(self):
+        course = AlgoliaProxyCourseFactory(partner=self.__class__.edxPartner)
+        CourseRunFactory(course=course, start=None, status=CourseRunStatus.Published)
+        assert course.earliest_course_run_start is None
+
+    def test_earliest_course_run_start_returns_min_as_epoch_int(self):
+        course = AlgoliaProxyCourseFactory(partner=self.__class__.edxPartner)
+        # Multiple runs: the earliest should win regardless of which is "active".
+        earliest = datetime.datetime.now(UTC) - datetime.timedelta(days=500)
+        CourseRunFactory(course=course, start=earliest, status=CourseRunStatus.Published)
+        CourseRunFactory(course=course, start=self.YESTERDAY, status=CourseRunStatus.Published)
+        CourseRunFactory(course=course, start=self.TOMORROW, status=CourseRunStatus.Published)
+
+        result = course.earliest_course_run_start
+        assert isinstance(result, int)
+        assert result == int(earliest.timestamp())
+
     def test_spanish_courses_promoted_in_spanish_index(self):
         colombian_spanish = LanguageTag.objects.get(code='es-co')
         american_english = LanguageTag.objects.get(code='en-us')
